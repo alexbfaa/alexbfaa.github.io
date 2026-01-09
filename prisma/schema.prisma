@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model TrackedAccount {
+  id              String   @id @default(uuid())
+  username        String   @unique
+  createdAt       DateTime @default(now())
+  intervalMinutes Int
+  lastCheckedAt   DateTime?
+  nextDueAt       DateTime
+  lastError       String?
+
+  // Resume tokens for interrupted fetches
+  followersCursor String?
+  followingCursor String?
+
+  edges    RelationshipEdge[]
+  pollRuns PollRun[]
+
+  @@index([nextDueAt])
+  @@index([username])
+}
+
+model RelationshipEdge {
+  id                  String   @id @default(uuid())
+  accountId           String
+  kind                String   // 'followers' or 'following'
+  otherId             String   // stable user id from API
+  otherHandle         String
+  otherName           String?
+  otherBio            String?
+  otherAvatarUrl      String?
+  otherFollowersCount Int?
+  otherFollowingCount Int?
+  profileUrl          String?
+  firstSeenAt         DateTime @default(now())
+  lastSeenAt          DateTime @default(now())
+  isActive            Boolean  @default(true)
+
+  account TrackedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, kind, otherId])
+  @@index([accountId, kind, isActive])
+  @@index([accountId, firstSeenAt])
+}
+
+model PollRun {
+  id               String   @id @default(uuid())
+  accountId        String
+  startedAt        DateTime @default(now())
+  finishedAt       DateTime?
+  followersFetched Int?
+  followingFetched Int?
+  pagesFollowers   Int?
+  pagesFollowing   Int?
+  error            String?
+
+  account TrackedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, startedAt])
+}
